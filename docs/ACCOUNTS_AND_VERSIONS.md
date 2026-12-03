@@ -12,6 +12,8 @@ In Windows PowerShell, use `python tools/add_user.py C:\vaultwise-data\users.jso
 
 The command prompts for a password and stores a salted PBKDF2 hash. Use HTTPS or an SSH tunnel when connecting from another computer because the dashboard sends Basic credentials with each request. The demo policy corpus remains available to every signed-in account. A user can view, search, update and delete their own uploads. Admins can inspect all uploads and run reindex. Files uploaded before account mode was enabled are available to admins only. Store `users.json`, `owners.json`, uploads and the version archive together in a backed-up private directory.
 
+When account mode is enabled, account ownership and the admin role control document changes. The older `VAULTWISE_ADMIN_KEY` setting applies only to the single-user setup.
+
 In Docker, create the first account in the persistent app volume before starting the application with account mode enabled.
 
 ```bash
