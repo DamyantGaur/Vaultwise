@@ -10,5 +10,6 @@ tests
 eval
 samples
 *.md
+!data/corpus/*.md
 run.bat
 run.ps1

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore and compare source passages from fictional workplace policies.">
+  <title>Policy Evidence Lab · Vaultwise</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-inner">
+    <a class="wordmark" href="./"><span aria-hidden="true">V</span> Vaultwise</a>
+    <span class="tag">Fictional policy corpus</span>
+  </div></header>
+  <main class="shell">
+    <section class="intro">
+      <h1>Policy Evidence Lab</h1>
+      <p>Find the wording behind a workplace policy or compare two policies side by side.</p>
+    </section>
+    <section class="search-panel" aria-label="Search settings">
+      <form id="search">
+        <label for="query">Policy question or keywords</label>
+        <div class="query-row">
+          <input type="search" id="query" maxlength="300" placeholder="How many days of annual leave do employees get?" required>
+          <button id="run" type="submit" disabled>Find passages</button>
+        </div>
+        <div class="filters">
+          <label for="scope">Search in <select id="scope"><option value="">All sample policies</option></select></label>
+          <label for="compare">Compare with <select id="compare"><option value="">No comparison</option></select></label>
+        </div>
+      </form>
+      <div class="examples" aria-label="Example searches">
+        <button type="button" data-example="annual">Annual leave entitlement</button>
+        <button type="button" data-example="compare">Compare leave policies</button>
+        <button type="button" data-example="mfa">Lost MFA device</button>
+      </div>
+    </section>
+    <p id="status" role="status" aria-live="polite">Loading sample policies…</p>
+    <div id="results" class="results"></div>
+    <p class="method">Search runs in this browser. Passages are ranked by keyword matches, with extra weight for section headings.</p>
+  </main>
+</body>
+</html>

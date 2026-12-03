@@ -18,7 +18,7 @@ vaultwise = "vaultwise.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vaultwise = ["static/*.html"]
+vaultwise = ["static/*.html", "static/evidence/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

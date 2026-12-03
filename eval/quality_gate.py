@@ -2,9 +2,8 @@
 
   python eval/report.py && python eval/run_private_eval.py report && python eval/quality_gate.py
 
-The two report commands re-score the stored model outputs with the *current* scoring and pipeline code
-(no model needed), so a change to retrieval, prompts parsing, refusal detection or metrics that would
-silently worsen the results makes this script exit non-zero and blocks deployment.
+The two report commands re-score stored outputs (no model needed). The gate checks scoring regressions
+against these fixtures. Evaluating changes to prompts, retrieval or models requires fresh output.
 """
 
 from __future__ import annotations

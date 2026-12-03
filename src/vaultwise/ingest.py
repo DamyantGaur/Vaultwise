@@ -84,6 +84,15 @@ def split_sections(text: str) -> list[tuple[str, str]]:
     return sections
 
 
+def policy_sections(corpus_dir: Path) -> list[dict]:
+    """Export bundled policies as verbatim sections for browser-side search."""
+    return [
+        {"id": doc.doc_id, "title": doc.title,
+         "sections": [{"heading": heading, "text": text} for heading, text in split_sections(doc.text)]}
+        for doc in load_documents(corpus_dir)
+    ]
+
+
 def window_words(words: list[str], size: int, overlap: int) -> list[list[str]]:
     if size <= 0:
         raise ValueError("chunk size must be positive")
