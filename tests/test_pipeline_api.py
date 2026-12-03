@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from conftest import FakeClient
 from vaultwise.api import create_app
 from vaultwise.llm import Embedder
-from vaultwise.pipeline import RAGPipeline, extract_citations, is_refusal
+from vaultwise.pipeline import RAGPipeline, check_answer_support, extract_citations, is_refusal
 
 DOC_IDS = ["hr-leave-policy", "it-device-policy"]
 
@@ -34,6 +34,17 @@ def test_refusal_detection():
     assert is_refusal("There is no information provided in the context passages regarding a shuttle bus.")
     assert not is_refusal("You get 12 days of sick leave [hr-leave-policy].")
     assert not is_refusal("No, you cannot bring your dog to the office.")
+
+
+def test_support_check_flags_uncited_and_unsupported_numbers(cfg):
+    pipe, _ = make_pipeline(cfg)
+    hits = pipe.retrieve("How many days of annual leave?", "bm25")
+    checks = check_answer_support("Employees get 24 days [hr-leave-policy].", hits)
+    assert checks[0]["status"] == "cited"
+    checks = check_answer_support("Employees get 99 days [hr-leave-policy].", hits)
+    assert checks[0]["status"] == "review"
+    assert "99" in checks[0]["reason"]
+    assert check_answer_support("Employees get leave.", hits)[0]["status"] == "review"
 
 
 def test_rag_prompt_contains_retrieved_context(cfg):

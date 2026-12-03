@@ -99,3 +99,37 @@ def test_upload_ask_delete_via_api(ucfg):
     assert api.delete("/documents/hr-leave-policy").status_code == 400
     assert api.delete("/documents/user-my-contract").status_code == 200
     assert "user-my-contract" not in {d["doc_id"] for d in api.get("/documents").json()}
+
+
+def test_document_versions_preserve_previous_text_and_reindex(ucfg):
+    pipe, _ = make_pipeline(ucfg)
+    api = TestClient(create_app(pipe))
+    uploaded = api.post("/documents/upload", data={"title": "Versioned policy", "text": "The allowance is 10 days."})
+    doc_id = uploaded.json()["doc_id"]
+    updated = api.post(f"/documents/{doc_id}/versions", data={"text": "The allowance is 20 days."})
+    assert updated.status_code == 200
+    assert updated.json()["version"] == 2
+    versions = api.get(f"/documents/{doc_id}/versions").json()
+    assert [version["version"] for version in versions] == [1, 2]
+    assert "10 days" in api.get(f"/documents/{doc_id}/versions/1").json()["text"]
+    assert "20 days" in api.get(f"/documents/{doc_id}/versions/2").json()["text"]
+    assert any("20 days" in chunk.text for chunk in pipe.index.chunks if chunk.doc_id == doc_id)
+    assert api.delete(f"/documents/{doc_id}").status_code == 200
+    assert api.get(f"/documents/{doc_id}/versions").status_code == 404
+
+
+def test_scanned_pdf_uses_ocr_when_extracted_text_is_empty(monkeypatch):
+    from vaultwise import documents
+
+    class EmptyPage:
+        def extract_text(self):
+            return ""
+
+    class Reader:
+        def __init__(self, stream):
+            self.pages = [EmptyPage()]
+
+    import pypdf
+    monkeypatch.setattr(pypdf, "PdfReader", Reader)
+    monkeypatch.setattr(documents, "_ocr_pdf", lambda data: "Scanned policy text")
+    assert documents.extract_text("scan.pdf", b"PDF") == "Scanned policy text"

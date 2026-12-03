@@ -2,11 +2,14 @@
 #   docker compose up -d
 FROM python:3.12-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src ./src
+COPY tools/add_user.py ./tools/add_user.py
 COPY data/corpus ./data/corpus
 COPY config.yaml ./
 

@@ -41,6 +41,7 @@ services:
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       VAULTWISE_SUMMARY_MODEL: llama3.2:3b
+      VAULTWISE_USERS_FILE: ${VAULTWISE_USERS_FILE:-}
       # VAULTWISE_ADMIN_KEY: change-me      # uncomment to require a password for uploads and deletions
     volumes:
       - vaultwise-data:/data                # search index and logs (stay inside Docker)
