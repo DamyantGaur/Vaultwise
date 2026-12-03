@@ -125,6 +125,26 @@ class Index:
         except KeyError:
             raise ValueError(f"Unknown retrieval mode '{mode}' (use bm25, dense or hybrid)") from None
 
+    def source_scores(self, query: str, hits: list[Hit], mode: str) -> list[dict]:
+        """Expose each displayed passage's raw retrieval scores without changing its ranking."""
+        positions = {chunk.chunk_id: i for i, chunk in enumerate(self.chunks)}
+        keyword = self.bm25.bm25.get_scores(tokenize(query)) if mode in ("bm25", "hybrid") else None
+        vector = None
+        if mode in ("dense", "hybrid"):
+            query_vector = np.asarray(self.dense.embedder.embed_query(query), dtype=np.float32)
+            query_vector /= max(np.linalg.norm(query_vector), 1e-12)
+            vector = self.dense.matrix @ query_vector
+        sources = []
+        for hit in hits:
+            position = positions[hit.chunk.chunk_id]
+            source = hit.to_dict()
+            source["retrieval_scores"] = {
+                "keyword_bm25": round(float(keyword[position]), 4) if keyword is not None else None,
+                "vector_cosine": round(float(vector[position]), 4) if vector is not None else None,
+            }
+            sources.append(source)
+        return sources
+
     @staticmethod
     def fingerprint(cfg: dict) -> str:
         h = hashlib.sha256()
