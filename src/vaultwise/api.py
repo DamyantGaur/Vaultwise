@@ -21,12 +21,14 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .config import LOCAL_HOSTS, PrivacyError, load_config
+from .config import LOCAL_HOSTS, PROJECT_ROOT, PrivacyError, load_config
 from .documents import (CATEGORIES, MAX_UPLOAD_BYTES, UPLOAD_PREFIX, delete_user_document, extract_text,
                         read_user_document, save_user_document)
+from .ingest import policy_sections
 from .llm import OllamaClient, OllamaError
 from .pipeline import RAGPipeline, is_summary_request
 
@@ -98,6 +100,12 @@ def create_app(pipeline: RAGPipeline | None = None, cfg: dict | None = None) -> 
     @app.get("/", include_in_schema=False)
     def ui():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/evidence/corpus.json", include_in_schema=False)
+    def evidence_corpus():
+        return policy_sections(PROJECT_ROOT / "data" / "corpus")
+
+    app.mount("/evidence", StaticFiles(directory=STATIC_DIR / "evidence", html=True), name="evidence")
 
     @app.get("/health")
     def health():

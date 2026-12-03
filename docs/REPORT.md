@@ -401,43 +401,20 @@ the source:
 - **Before production:** add SSO in front of the API, per-user access control for private documents and
   per-department access for policies, encryption at rest for `~/.vaultwise/`, and OCR for scanned PDFs.
 
-### 6.1 Continuous integration pipeline
+### 6.1 Continuous integration and delivery
 
-A GitHub Actions pipeline (`.github/workflows/ci-cd.yml`) runs on every push and pull request
-(https://github.com/DamyantGaur/Vaultwise). The start-up and Docker stages run only if the tests pass, and any
-failure marks the commit as failed on GitHub.
-
-| Stage | Checks | Fails when |
-|---|---|---|
-| 1. Test | ruff lint; 39 unit/API tests; **AI quality gate** (`eval/quality_gate.py`): both evaluations are re-scored from the stored outputs with the current code, then 9 thresholds are checked | any test fails, or e.g. accuracy < 95%, policy refusals < 95%, unsupported-number rate > 8%, citation precision < 85%, held-out accuracy < 90%, or the margin over the no-retrieval baseline < 50 points |
-| 2. Start-up check | installs the dependencies as a user would, starts the server, checks that `/health` and the dashboard respond | the installation fails, the server does not start, or the app does not respond |
-| 3. Docker check | validates `docker-compose.yml`, builds the app image, runs the container, checks that `/health` and the dashboard respond | the compose file is invalid, the image does not build, or the container does not serve the app |
-
-The quality gate is the AI-specific part. A normal CI pipeline only checks that code runs; this one also checks
-that **answer quality has not dropped**, using the measurements from §4 as a regression baseline. Running the
-real model would make CI slow and costly, so the gate re-scores stored outputs instead.
-
-**No cloud deployment, by design.** Vaultwise's core promise is that confidential documents never leave the
-user's computer. A public cloud deployment was prototyped and then removed: documents on a cloud host are no
-longer on the user's machine, and the free hosting tiers available could not run the model. Vaultwise is deployed
-locally with one command on each employee's own computer: `run.bat`, or `docker compose up -d` for the
-containerised version. A company could run the same containers on its own internal server.
+GitHub Actions runs Ruff, Python tests, nine stored-output evaluation thresholds, API startup checks,
+and a Docker build and smoke test. A separate job builds and tests the browser-side Evidence Lab.
+A passing main-branch run can deploy the tested Evidence Lab artifact to GitHub Pages and verify its live URL.
+The evaluation thresholds re-score saved answers. Fresh model inference is needed to evaluate changed prompts,
+retrieval or models. See [the deployment guide](DEPLOYMENT.md) for the cloud demo, pipeline setup and private VM runbook.
 
 ### 6.2 Market position
 
-A competitor analysis of 24 products, with prices and data handling verified on 28–29 Oct 2026, is in
-`docs/COMPETITORS.md`. In summary:
-
-- **Cloud assistants** (ChatGPT Business, Microsoft 365 Copilot at $30/user/month, Gemini / Gemini Notebook,
-  Claude, Acrobat AI) and **enterprise search** (Glean, Rovo, Guru, Notion AI, Box AI) are far more capable and
-  integrated, but send documents to a vendor cloud and cost about $14–$50+ per user per month.
-- **Local tools are the closest competitors:** Kotaemon (hybrid retrieval, highlighted citations),
-  AnythingLLM (one-file local install) and Open WebUI + Ollama (same stack, hybrid search).
-- **What Vaultwise adds** is the combination of local inference, strict refusal, clause-level citation and
-  *measured* trust (§4). None of the local tools publishes refusal or hallucination measurements.
-- **Where Vaultwise is weaker:** model quality on hard contracts, OCR, connectors, SSO and support.
-- **The need is real.** In a TELUS Digital survey (Jan 2025), 57% of enterprise employees using generative AI
-  admitted entering sensitive information into public AI assistants.
+AnythingLLM and Open WebUI are the closest alternatives. The project targets small HR and IT teams that need to
+verify answers and compare the original wording of two policies. Local inference and citations are shared capabilities
+with competitors. The proposed advantage is a focused review workflow backed by a reproducible benchmark.
+See [the competitor analysis](COMPETITORS.md) for official sources, a head-to-head pilot design and adoption gaps.
 
 ---
 
@@ -446,7 +423,7 @@ A competitor analysis of 24 products, with prices and data handling verified on 
 ```bash
 ollama pull llama3.2:3b && ollama pull llama3.1:8b && ollama pull nomic-embed-text
 pip install -r requirements.txt
-python -m pytest -q                                              # 39 tests, no Ollama needed
+python -m pytest -q                                              # no Ollama needed
 # evaluation 1
 python eval/run_eval.py retrieval                                # retrieval + chunking ablation
 python eval/run_eval.py generate                                 # 5 systems x 76 questions, llama3.2:3b

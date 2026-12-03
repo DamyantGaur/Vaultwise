@@ -1,10 +1,9 @@
-# Vaultwise CI
+# Vaultwise CI/CD
 #  1. test     - lint, unit/API tests, and the AI quality gate (re-scores stored evaluation outputs)
 #  2. startup  - installs the app the way a user does and checks that the server starts and responds
 #  3. docker   - validates docker-compose.yml, builds the app image, runs the container, checks it responds
-# Runs on every push and pull request. Any failure marks the commit red, so a broken or lower-quality
-# change is caught before it is merged.
-name: CI
+# The fictional-policy Evidence Lab is published from main only after all checks pass.
+name: CI/CD
 
 on:
   push:
@@ -14,7 +13,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -37,11 +36,20 @@ jobs:
       - name: Unit and API tests
         run: python -m pytest -q
       - name: Re-score stored evaluation outputs with the current code
+        id: rescore
         run: |
           python eval/report.py > /dev/null
           python eval/run_private_eval.py report > /dev/null
       - name: AI quality gate
         run: python eval/quality_gate.py
+      - name: Upload evaluation summaries
+        if: always() && steps.rescore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-summaries
+          path: |
+            results/summary.json
+            results/private_summary.json
 
   startup:
     name: App start-up check
@@ -95,7 +103,59 @@ jobs:
           cat health.json
           grep -q '"status":"ok"' health.json
           curl -sf http://127.0.0.1:8080/ | grep -q "<title>Vaultwise</title>"
+          curl -sf http://127.0.0.1:8080/evidence/corpus.json -o corpus.json
+          python3 -c 'import json; assert len(json.load(open("corpus.json"))) == 18'
           echo "Container serves /health and the dashboard"
       - name: Container log
         if: always()
         run: docker logs vaultwise-app 2>&1 | tail -n 40 || true
+
+  evidence_lab:
+    name: Build and test Evidence Lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Build from fictional policies
+        run: python tools/build_evidence_lab.py
+      - name: Check browser scripts and search behavior
+        run: |
+          node --check build/evidence-lab/app.mjs
+          node --test evidence-lab/search.test.mjs
+      - name: Package the tested site
+        if: github.ref == 'refs/heads/main' && vars.PUBLISH_EVIDENCE_LAB == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/evidence-lab
+
+  deploy:
+    name: Deploy and verify Evidence Lab
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH_EVIDENCE_LAB == 'true'
+    needs: [test, startup, docker, evidence_lab]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - name: Deploy the tested artifact to GitHub Pages
+        id: release
+        uses: actions/deploy-pages@v4
+      - name: Check the deployed site and policy corpus
+        env:
+          SITE_URL: ${{ steps.release.outputs.page_url }}
+        run: |
+          site="${SITE_URL%/}"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 "$site/" -o page.html
+          grep -Fq 'Policy Evidence Lab' page.html
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 "$site/corpus.json" -o corpus.json
+          python3 -c 'import json; c = json.load(open("corpus.json")); assert len(c) == 18; assert any(p["id"] == "hr-leave-policy" for p in c)'

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from conftest import FakeClient
@@ -70,3 +72,16 @@ def test_admin_reindex_requires_key(cfg, monkeypatch):
     monkeypatch.setenv("VAULTWISE_ADMIN_KEY", "secret")
     assert api.post("/admin/reindex").status_code == 401
     assert api.post("/admin/reindex", headers={"x-admin-key": "secret"}).json()["n_documents"] == 18
+
+
+def test_evidence_lab_uses_only_bundled_policies_without_a_model(cfg):
+    api = TestClient(create_app(cfg=cfg))
+    uploads = Path(cfg["upload_dir"])
+    uploads.mkdir(parents=True, exist_ok=True)
+    (uploads / "user-private.md").write_text("# Private\n\nA private marker.", encoding="utf-8")
+    assert "Policy Evidence Lab" in api.get("/evidence/").text
+    assert api.get("/evidence/app.mjs").status_code == 200
+    corpus = api.get("/evidence/corpus.json")
+    assert corpus.status_code == 200
+    assert len(corpus.json()) == 18
+    assert "private marker" not in corpus.text

@@ -7,7 +7,7 @@ computer and **find the specific information you need in seconds**. It answers o
 shows the exact passage each answer came from, gives whole-document summaries, and says plainly when a
 document does not contain the answer instead of guessing.
 
-**Nothing leaves your computer.** The AI models run locally in [Ollama](https://ollama.com) (`llama3.2:3b`
+**In the desktop setup, the models and uploaded documents stay on your computer.** The AI models run in [Ollama](https://ollama.com) (`llama3.2:3b`
 for answers, `llama3.1:8b` for summaries, `nomic-embed-text` for search). Documents are stored outside the
 cloud-synced project folder, questions about them are not logged, and the app refuses to use a model server on
 another machine. It runs on an ordinary laptop CPU; no GPU or internet connection is needed once the models
@@ -156,27 +156,25 @@ python -m uvicorn vaultwise.api:app --app-dir src --port 8000
 
 Open <http://localhost:8000> for the web UI or <http://localhost:8000/docs> for interactive API docs.
 
-### Continuous integration (GitHub Actions)
+### Policy Evidence Lab
 
-Every push and pull request runs `.github/workflows/ci-cd.yml` on GitHub:
+Open **Policy Evidence Lab** from the dashboard footer, or visit `http://localhost:8000/evidence/`.
+Search the 18 fictional policies, compare two policies with the same question, and inspect their original
+sections and matched terms. Search runs in the browser without Ollama. The hosted build contains only
+the fictional policy corpus and static assets.
 
-1. **Test:** lint (ruff), 39 unit/API tests, and an **AI quality gate** (`eval/quality_gate.py`). The gate
-   re-scores the stored evaluation answers with the current code and fails if accuracy, refusals, citation
-   precision or the margin over the no-retrieval baseline drop below set thresholds.
-2. **Start-up check:** installs the app the way a user does, starts the server, and checks that the API and
-   dashboard respond.
-3. **Docker check:** validates `docker-compose.yml`, builds the app image, runs the container, and checks that it
-   responds.
+### CI/CD and cloud hosting
 
-A failing stage marks the commit red on GitHub, so a broken or lower-quality change is caught before it's used.
-Vaultwise is deployed by running it locally (`run.bat`), which keeps confidential documents on the user's computer.
+GitHub Actions checks pushes to `main` and pull requests. It runs Ruff, Python tests, nine thresholds on
+stored evaluation outputs, API startup and Docker smoke checks, and Evidence Lab search tests. With
+GitHub Pages configured, a passing `main` run publishes the tested Evidence Lab artifact and checks its
+live URL and corpus. See [cloud deployment and setup](docs/DEPLOYMENT.md).
 
 ### Competitors
 
-24 products in four groups (cloud assistants, enterprise search, local document AI, contract AI), with verified
-pricing and data handling: [docs/COMPETITORS.md](docs/COMPETITORS.md). The closest are Kotaemon, AnythingLLM and
-Open WebUI. Vaultwise's difference is the combination: local, strict refusals, clause citations, hybrid search,
-and published trust measurements.
+The proposed initial market is HR and IT teams working with a curated set of policies. The
+[competitor research](docs/COMPETITORS.md) compares five products, proposes a pilot against
+AnythingLLM and Open WebUI, and identifies the gaps before team adoption.
 
 ### API
 
@@ -284,7 +282,7 @@ Try it with the two fictional samples:
 ## Reproducing the evaluation
 
 ```bash
-python -m pytest -q                                   # 39 unit tests (no Ollama needed)
+python -m pytest -q                                   # no Ollama needed
 
 # Evaluation 1 - company-policy benchmark (76 questions)
 python eval/run_eval.py retrieval                     # retrieval metrics + chunking ablation (~15 min on CPU embeddings)
