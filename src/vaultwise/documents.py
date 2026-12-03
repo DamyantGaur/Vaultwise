@@ -8,7 +8,10 @@ documents can be listed, filtered and deleted without touching the company polic
 from __future__ import annotations
 
 import io
+import json
+import os
 import re
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,10 +35,30 @@ def _pdf_text(data: bytes) -> str:
         except ImportError:
             PdfReader = None
     if PdfReader is not None:
-        return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
-    import fitz  # PyMuPDF
-    with fitz.open(stream=data, filetype="pdf") as doc:
-        return "\n".join(page.get_text() for page in doc)
+        text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
+    else:
+        import fitz  # PyMuPDF
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            text = "\n".join(page.get_text() for page in doc)
+    return text if text.strip() else _ocr_pdf(data)
+
+
+def _ocr_pdf(data: bytes) -> str:
+    """Read image-only PDF pages with the locally installed Tesseract engine."""
+    import pypdfium2 as pdfium
+    import pytesseract
+
+    document = pdfium.PdfDocument(data)
+    if len(document) > 25:
+        raise ValueError("Scanned PDFs are limited to 25 pages")
+    pages = []
+    for page in document:
+        image = page.render(scale=2).to_pil()
+        try:
+            pages.append(pytesseract.image_to_string(image, timeout=30))
+        except (RuntimeError, pytesseract.TesseractNotFoundError) as error:
+            raise ValueError("OCR could not run. Install Tesseract or use a text PDF.") from error
+    return "\n".join(pages)
 
 
 def _docx_text(data: bytes) -> str:
@@ -138,3 +161,40 @@ def delete_user_document(upload_dir: str | Path, doc_id: str) -> bool:
         return False
     path.unlink()
     return True
+
+
+def delete_versions(private_dir: str | Path, doc_id: str) -> None:
+    _user_path(Path(private_dir) / "versions", doc_id)
+    directory = Path(private_dir) / "versions" / doc_id
+    if directory.is_dir():
+        shutil.rmtree(directory)
+
+
+def list_versions(private_dir: str | Path, doc_id: str, current: dict) -> list[dict]:
+    directory = Path(private_dir) / "versions" / doc_id
+    history = []
+    if directory.exists():
+        for metadata_path in sorted(directory.glob("*.json")):
+            history.append(json.loads(metadata_path.read_text(encoding="utf-8")))
+    history.append({"version": len(history) + 1, "added": current["added"], "current": True})
+    return history
+
+
+def replace_user_document(upload_dir: str | Path, private_dir: str | Path, doc_id: str,
+                          text: str, title: str, category: str) -> int:
+    """Save the previous text before replacing a document in the active search corpus."""
+    path = _user_path(upload_dir, doc_id)
+    current = read_user_document(upload_dir, doc_id)
+    if current is None:
+        raise ValueError("document not found")
+    version = len(list_versions(private_dir, doc_id, current))
+    directory = Path(private_dir) / "versions" / doc_id
+    directory.mkdir(parents=True, exist_ok=True)
+    archive = directory / f"{version:04d}.md"
+    archive.write_text(current["text"], encoding="utf-8")
+    (directory / f"{version:04d}.json").write_text(json.dumps({"version": version, "added": current["added"],
+                                                                 "current": False}), encoding="utf-8")
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(to_markdown(title, text, category), encoding="utf-8")
+    os.replace(temporary, path)
+    return version + 1

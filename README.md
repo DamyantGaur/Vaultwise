@@ -23,6 +23,11 @@ are downloaded.
 The answer panel shows the raw BM25 keyword score and cosine vector similarity for each retrieved passage.
 Hybrid search shows both. These numbers describe passage ranking and are not a calibrated probability that
 the generated answer is correct. Open the passage to check important claims against its source.
+The answer panel also flags sentences without a retrieved citation and numbers absent from the cited passages.
+This is a review aid, not a full factual verification of prose claims.
+
+For account setup, document history and scanned PDF instructions, see
+[Accounts, versions and OCR](docs/ACCOUNTS_AND_VERSIONS.md).
 
 > **Name.** The project was developed as *PolicyPilot* and renamed *Vaultwise* when its focus moved from
 > company-policy Q&A to a private vault for any company document. The evaluated method is unchanged; the two
@@ -234,7 +239,8 @@ and then, whenever you want:
 | Remove it | click **Delete**: the file, its index entries and its embeddings are removed |
 
 Supported: PDF, DOCX, TXT, MD (max 10 MB) or pasted text. Clause headings such as `10. Termination and
-Notice Period`, `Clause 7 - Confidentiality` or ALL-CAPS titles become sections. Scanned PDFs need OCR first.
+Notice Period`, `Clause 7 - Confidentiality` or ALL-CAPS titles become sections. Image-only PDFs are read with
+local Tesseract OCR (up to 25 pages). Install Tesseract for manual runs; the Docker image includes it.
 
 ### Privacy: how confidential documents stay on this computer
 

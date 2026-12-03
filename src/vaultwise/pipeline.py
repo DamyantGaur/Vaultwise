@@ -140,6 +140,30 @@ def format_context(hits) -> str:
     return "\n\n".join(blocks)
 
 
+def check_answer_support(answer: str, hits: list) -> list[dict]:
+    """Flag missing citations and numbers absent from the cited retrieved passages."""
+    by_doc: dict[str, str] = {}
+    for hit in hits:
+        by_doc[hit.chunk.doc_id] = by_doc.get(hit.chunk.doc_id, "") + " " + hit.chunk.text
+    checks = []
+    for sentence in re.split(r"(?<=[.!?])\s+", answer.strip()):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        citations, _ = extract_citations(sentence, list(by_doc), [hit.chunk.doc_id for hit in hits])
+        if not citations:
+            status = "review"
+            reason = "No citation to a retrieved passage"
+        else:
+            numbers = set(re.findall(r"\b\d+(?:[.,]\d+)*\b", sentence))
+            shown = " ".join(by_doc[doc_id] for doc_id in citations)
+            missing = sorted(numbers - set(re.findall(r"\b\d+(?:[.,]\d+)*\b", shown)))
+            status = "review" if missing else "cited"
+            reason = f"Number absent from cited passage: {', '.join(missing)}" if missing else "Cited passage available for review"
+        checks.append({"sentence": sentence, "status": status, "reason": reason})
+    return checks
+
+
 class RAGPipeline:
     def __init__(self, cfg: dict, client: OllamaClient | None = None, index: Index | None = None,
                  embedder: Embedder | None = None, log=print):
@@ -280,6 +304,7 @@ class RAGPipeline:
         if doc_filter:
             text = re.sub(r"^\s*\[[a-z0-9-]+\][^\n]{0,80}\n+", "", text).strip() or text
         refused = is_refusal(text)
+        support_checks = [] if refused or mode == "none" else check_answer_support(text, hits)
         source_docs = sorted({h.chunk.doc_id for h in hits})
         if doc_filter and not citations and not refused and len(source_docs) == 1:
             citations = source_docs  # the model saw only this document, so the provenance is certain
@@ -293,6 +318,7 @@ class RAGPipeline:
             "refused": refused,
             "citations": citations,
             "invalid_citations": invalid,
+            "support_checks": support_checks,
             "sources": self.index.source_scores(question, hits, mode) if hits else [],
             "latency_s": {"retrieval": round(retrieval_s, 4), "generation": round(out["latency_s"], 3),
                           "total": round(time.perf_counter() - t0, 3)},
