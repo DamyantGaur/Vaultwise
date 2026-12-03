@@ -233,6 +233,8 @@ def create_app(pipeline: RAGPipeline | None = None, cfg: dict | None = None) -> 
         return {"status": "recorded"}
 
     def check_admin(key: str | None) -> None:
+        if access.users is not None:
+            return  # account ownership and the admin role replace the legacy shared key
         expected = os.environ.get("VAULTWISE_ADMIN_KEY")
         if expected and key != expected:
             raise HTTPException(401, "invalid admin key")

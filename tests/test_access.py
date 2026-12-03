@@ -21,6 +21,7 @@ def test_users_cannot_read_or_search_each_others_documents(cfg, monkeypatch, tmp
     add_user(users_file, "bob", "bob-password-long")
     add_user(users_file, "admin", "admin-password-long", admin=True)
     monkeypatch.setenv("VAULTWISE_USERS_FILE", str(users_file))
+    monkeypatch.setenv("VAULTWISE_ADMIN_KEY", "legacy-key")
     cfg["private_dir"] = str(tmp_path)
     fake = FakeClient("Answer [user-alice-file].")
     pipeline = RAGPipeline(cfg, client=fake, embedder=Embedder(fake, "fake"), log=lambda *_: None)
