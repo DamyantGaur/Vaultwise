@@ -43,6 +43,18 @@ def test_rag_prompt_contains_retrieved_context(cfg):
     assert "Context:" in user_msg and "[hr-leave-policy]" in user_msg
     assert r["citations"] == ["hr-leave-policy"] and not r["refused"]
     assert len(r["sources"]) == cfg["retrieval"]["top_k"]
+    assert all(source["retrieval_scores"]["keyword_bm25"] is not None for source in r["sources"])
+    assert all(source["retrieval_scores"]["vector_cosine"] is None for source in r["sources"])
+
+
+def test_hybrid_sources_include_both_retrieval_scores(cfg):
+    pipe, _ = make_pipeline(cfg)
+    result = pipe.answer("How many days of annual leave?", mode="hybrid")
+    assert result["sources"]
+    for source in result["sources"]:
+        scores = source["retrieval_scores"]
+        assert isinstance(scores["keyword_bm25"], float)
+        assert -1 <= scores["vector_cosine"] <= 1
 
 
 def test_no_retrieval_baseline_sends_no_context(cfg):

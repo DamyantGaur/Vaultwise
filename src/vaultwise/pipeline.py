@@ -293,7 +293,7 @@ class RAGPipeline:
             "refused": refused,
             "citations": citations,
             "invalid_citations": invalid,
-            "sources": [h.to_dict() for h in hits],
+            "sources": self.index.source_scores(question, hits, mode) if hits else [],
             "latency_s": {"retrieval": round(retrieval_s, 4), "generation": round(out["latency_s"], 3),
                           "total": round(time.perf_counter() - t0, 3)},
             "tokens": {"prompt": out["prompt_tokens"], "completion": out["completion_tokens"]},

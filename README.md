@@ -20,6 +20,10 @@ are downloaded.
 | **Keyword** | finds your exact words, names, clause numbers and amounts; can miss reworded questions |
 | **No search** (baseline) | the AI does not read your documents and answers from memory; usually cannot answer or is wrong, so it is for comparison only |
 
+The answer panel shows the raw BM25 keyword score and cosine vector similarity for each retrieved passage.
+Hybrid search shows both. These numbers describe passage ranking and are not a calibrated probability that
+the generated answer is correct. Open the passage to check important claims against its source.
+
 > **Name.** The project was developed as *PolicyPilot* and renamed *Vaultwise* when its focus moved from
 > company-policy Q&A to a private vault for any company document. The evaluated method is unchanged; the two
 > evaluated prompts keep the original name so the results below stay exactly reproducible.
