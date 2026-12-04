@@ -145,8 +145,15 @@ def check_answer_support(answer: str, hits: list) -> list[dict]:
     by_doc: dict[str, str] = {}
     for hit in hits:
         by_doc[hit.chunk.doc_id] = by_doc.get(hit.chunk.doc_id, "") + " " + hit.chunk.text
+    # Models often put [doc-id] just after the period. Attach such citations to
+    # the preceding sentence before splitting so they are checked with its claim.
+    answer = re.sub(
+        r"([.!?])\s+((?:\[[^\[\]]{1,120}\](?:\s+|$))+)",
+        lambda match: f" {match.group(2).strip()}{match.group(1)} ",
+        answer.strip(),
+    )
     checks = []
-    for sentence in re.split(r"(?<=[.!?])\s+", answer.strip()):
+    for sentence in re.split(r"(?<=[.!?])\s+", answer):
         sentence = sentence.strip()
         if not sentence:
             continue
