@@ -41,6 +41,9 @@ def test_support_check_flags_uncited_and_unsupported_numbers(cfg):
     hits = pipe.retrieve("How many days of annual leave?", "bm25")
     checks = check_answer_support("Employees get 24 days [hr-leave-policy].", hits)
     assert checks[0]["status"] == "cited"
+    checks = check_answer_support("Employees get 24 days. [hr-leave-policy] Staff can use 6 days. [hr-leave-policy]", hits)
+    assert len(checks) == 2
+    assert all(check["status"] == "cited" for check in checks)
     checks = check_answer_support("Employees get 99 days [hr-leave-policy].", hits)
     assert checks[0]["status"] == "review"
     assert "99" in checks[0]["reason"]
